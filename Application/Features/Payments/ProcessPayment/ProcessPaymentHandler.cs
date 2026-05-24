@@ -1,4 +1,5 @@
-﻿using Application.Shared.Events;
+﻿using System.Diagnostics.Metrics;
+using Application.Shared.Events;
 using Application.Shared.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -11,9 +12,19 @@ public class ProcessPaymentHandler(
     : IRequestHandler<PaymentRequestedEvent>
 {
     private static readonly Random Random = new();
+    // 👇 Meter и Histogram для метрик
+    private static readonly Meter Meter = new("PaymentService", "1.0");
+    private static readonly Histogram<double> PaymentDuration = Meter.CreateHistogram<double>(
+        "payments.processing.duration", 
+        unit: "ms", 
+        description: "Time taken to process a payment request");
+
 
     public async Task Handle(PaymentRequestedEvent request, CancellationToken ct)
     {
+        // 👇 Запускаем замер времени
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        
         logger.LogInformation("Начата обработка оплаты: OrderId={OrderId}, Amount={Amount}", 
             request.OrderId, request.AmountInKopecks);
 
@@ -35,5 +46,10 @@ public class ProcessPaymentHandler(
         );
 
         await publisher.PublishPaymentProcessedAsync(resultEvent, ct);
+        
+        // 👇 Останавливаем замер и публикуем метрику (в миллисекундах, для всех попыток)
+        stopwatch.Stop();
+        PaymentDuration.Record(stopwatch.ElapsedMilliseconds, 
+            new KeyValuePair<string, object?>("orderId", request.OrderId.ToString()));
     }
 }

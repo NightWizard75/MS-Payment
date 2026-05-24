@@ -1,5 +1,6 @@
 using Infrastructure;
 using Application.Features.Payments.ProcessPayment;
+using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,4 +12,8 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 app.MapControllers();
+
+app.UseHttpMetrics();  // Автоматические метрики: запросы, статусы, длительность
+app.MapMetrics();      // Эндпоинт /metrics для Prometheus
+
 app.Run();
